@@ -1,0 +1,89 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String   @id @default(cuid())
+  email         String   @unique
+  name          String?
+  image         String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  profiles      Profile[]
+  watchlists    Watchlist[]
+  layouts       Layout[]
+}
+
+model Profile {
+  id        String   @id @default(cuid())
+  user      User     @relation(fields: [userId], references: [id])
+  userId    String   @unique
+  timezone  String   @default("UTC")
+  theme     String   @default("dark")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Watchlist {
+  id        String        @id @default(cuid())
+  user      User          @relation(fields: [userId], references: [id])
+  userId    String
+  name      String
+  items     WatchlistItem[]
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+}
+
+model WatchlistItem {
+  id          String     @id @default(cuid())
+  watchlist   Watchlist  @relation(fields: [watchlistId], references: [id], onDelete: Cascade)
+  watchlistId String
+  symbol      String
+  exchange    String?
+  type        String? // stock, crypto, forex, futures
+  order       Int       @default(0)
+}
+
+model Layout {
+  id           String   @id @default(cuid())
+  user         User     @relation(fields: [userId], references: [id])
+  userId       String
+  name         String
+  grid         String   // JSON of panes, linked symbols, intervals
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model SymbolMeta {
+  symbol     String   @id
+  exchange   String
+  type       String
+  name       String?
+  currency   String?
+  tickSize   Float?    // price increment
+  lotSize    Float?    // quantity increment
+  updatedAt  DateTime  @updatedAt
+}
+
+// Cache for OHLC candles by symbol+interval starting at a timestamp
+model CandleCache {
+  id         String   @id @default(cuid())
+  symbol     String
+  interval   String   // 1m,5m,15m,1h,1d
+  startTs    Int      // unix seconds of first candle
+  candles    Bytes    // compact binary or JSON bytes
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([symbol, interval, startTs])
+}
